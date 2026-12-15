@@ -65,6 +65,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Fixed
 
+- Report a request's `queuing_delay` from arrival to its first scheduling
+  step, as vLLM records it. A prompt prefilled in several chunks, or preempted
+  before its first token, reported the wait until its last prefill chunk
+  instead. TTFT, TPOT, latency and simulated clocks are unchanged. See
+  [reading the output](https://llmservingsim.ai/docs/simulator/reading-output#column-reference).
 - Recompute the last token when a request matches its full prompt in CPU or CXL
   storage, recalling all storage chunks instead of matching the full length and
   stalling in the waiting queue

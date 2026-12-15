@@ -572,7 +572,9 @@ class Scheduler:
                 kv_len += computed_before
                 decode_k_list.append(computed_before)
                 decode_q_lens.append(1)
-            if req.is_init:
+            # First scheduled time only, as vLLM's scheduled_ts: later prefill
+            # chunks and re-admission after a preemption must not overwrite it.
+            if req.is_init and req.queuing_delay < 0:
                 req.set_que_delay(current)
             if self.pd_type == "prefill" and req.output > req.original_input + 1:
                 # The paired decode instance needs this chunk's KV, plus the KV

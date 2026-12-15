@@ -68,6 +68,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Fixed
 
+- Report a request's `queuing_delay` from arrival to its first scheduling
+  step, as vLLM records it. A prompt prefilled in several chunks, or preempted
+  before its first token, reported the wait until its last prefill chunk
+  instead. TTFT, TPOT, latency and simulated clocks are unchanged. See
+  [reading the output](https://llmservingsim.ai/docs/simulator/reading-output#column-reference).
 - Count each P/D request's first output token, generated on the prefill
   instance, in the generated-token totals. Requests with a single output token
   now finish there instead of transferring KV and running an empty decode step

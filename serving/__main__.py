@@ -1510,9 +1510,8 @@ def main():
                 for inst_idx in range(num_instances):
                     schedulers[inst_idx].memory.free_prefix_cache()
                     schedulers[inst_idx].memory.free_weight()
-                
-                # check memory leak before exit
-                schedulers[inst_idx].memory.is_free()
+                    # check memory leak before exit
+                    schedulers[inst_idx].memory.is_free()
 
                 print_rule()
                 print_markup("[sim.heading]▶ Exiting simulation...[/]\n")

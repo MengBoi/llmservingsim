@@ -73,6 +73,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
   before its first token, reported the wait until its last prefill chunk
   instead. TTFT, TPOT, latency and simulated clocks are unchanged. See
   [reading the output](https://llmservingsim.ai/docs/simulator/reading-output#column-reference).
+- Recompute the last token when a request matches its full prompt in CPU or CXL
+  storage, recalling all storage chunks instead of matching the full length and
+  stalling in the waiting queue
+  ([#107](https://github.com/casys-kaist/LLMServingSim/issues/107)).
+- Check every instance for leaked KV blocks and reserved memory at the end of
+  a multi-instance run. Previously only the last instance was checked, so a
+  leak elsewhere went unreported.
 - Count each P/D request's first output token, generated on the prefill
   instance, in the generated-token totals. Requests with a single output token
   now finish there instead of transferring KV and running an empty decode step

@@ -173,6 +173,10 @@ class TieredKVCacheManager:
         num_npu_hit = len(npu_blocks) * self.block_size
 
         num_lower_hit = self._lookup_lower(req, hashes, num_npu_hit)
+        # Like LMCache, recompute the last token on a full-prompt hit so at
+        # least one token remains for Scheduler._schedule_waiting to emit.
+        if num_lower_hit and num_npu_hit + num_lower_hit == req.num_tokens_reached:
+            num_lower_hit -= 1
         return npu_blocks, num_npu_hit, num_lower_hit
 
     def _lookup_lower(self, req, hashes, num_computed_tokens):
@@ -544,11 +548,37 @@ def _selftest():
         if m.allocate_slots(f, 64) is not None:
             fillers.append(f)
     _, npu_hit, low_hit = m.get_computed_blocks(r)
-    assert npu_hit == 0 and low_hit == 512, (npu_hit, low_hit)
+    assert npu_hit == 0 and low_hit == 511, (npu_hit, low_hit)  # full hit recomputes last token
     for f in fillers:                               # ...then make room to resume
         m.free(f)
     m.take_traffic()
-    assert m.allocate_slots(r, 1, [], 0, low_hit) is not None
+    assert m.allocate_slots(r, 512 - low_hit, [], 0, low_hit) is not None
+    assert len(m.req_to_blocks[r.id]) == 32, len(m.req_to_blocks[r.id])
+    recall, _ = m.take_traffic()
+    assert recall == 2 * 16 * BYTES, recall
+    m.free(r)
+
+    # 513-token sequence recovers both 256-token chunks, leaving 1 token to compute
+    r513 = Req(list(range(10000, 10513)))
+    m.allocate_slots(r513, 513)
+    r513.num_computed_tokens = 513
+    _, wt = m.take_traffic()
+    assert wt == 2 * 16 * BYTES, wt
+    m.preempt(r513)
+    r513.num_computed_tokens = 0
+    m.req_to_blocks[r513.id] = []
+    m.num_cached_block.pop(r513.id, None)
+    fillers = []
+    for i in range(16):
+        f = Req(list(range(20000 + 100 * i, 20064 + 100 * i)))
+        if m.allocate_slots(f, 64) is not None:
+            fillers.append(f)
+    _, npu_hit, low_hit = m.get_computed_blocks(r513)
+    assert npu_hit == 0 and low_hit == 512, (npu_hit, low_hit)
+    for f in fillers:
+        m.free(f)
+    m.take_traffic()
+    assert m.allocate_slots(r513, 513 - low_hit, [], 0, low_hit) is not None
     recall, _ = m.take_traffic()
     assert recall == 2 * 16 * BYTES, recall
 
